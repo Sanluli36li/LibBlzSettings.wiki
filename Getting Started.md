@@ -1,16 +1,21 @@
 # Getting Started
+
 Before you begin, you need to add `LibStub` and `LibBlzSettings-1.0` to your addon folder
 and add the following to your toc file:
 ```
 Libs\LibStub\LibStub.lua
 Libs\LibBlzSettings-1.0\LibBlzSettings-1.0.xml
 ```
-To call LibBlzSettings in Lua:
+
+To call LibBlzSettings in lua:
 ```lua
 local LibBlzSettings = LibStub("LibBlzSettings-1.0")
 ```
-# Create a Category
-First, you need to create a table for serializing the settings layout
+
+# Creating a Category
+
+First, you need to create a table to serialize into a settings layout.
+
 ```lua
 local category = {
     name = "LibBlzSettingsDemo",
@@ -30,23 +35,26 @@ local category = {
     }
 }
 ```
-| Key Name | Type | Required | Description |
+| Key | Type | Required | Description |
 |-|-|-|-|
-| `name` | `string` | √ | Will be displayed as the category name in `ESC`->`Options`->`AddOns` and also as the header |
-| `settings` | `table` | √ | This table should be an array used to store setting entries |
-| `subCategory` | Array-type `table` | | This table should be an array used to store sub-layouts, and the data structure of array elements is exactly the same as that of category |
-| `database` | `table` or `string` | | The database table used to store variables, which will be applied to all setting items and sub-categories<br>If it is of `table` type, variables will be directly stored in this table<br>If it is of `string` type and the global variable corresponding to this name is a `table` type, variables will be stored in that table |
+|`name`|`string`|√|Will be displayed as the category name under `ESC`->`Options`->`AddOns`, and will also be shown as the header|
+|`settings`|`table`|√|This table should be an array, used to store setting entries|
+|`subCategory`|array `table`||This table should be an array, used to store sub-layouts. The data structure of the array elements is exactly the same as `category`|
+|`database`|`table` or `string`||The database table used to store variables, applied to all setting entries and sub-categories.<br>If it is a `table` type, variables will be stored directly in this table.<br>If it is a `string` type and the global variable corresponding to this name is a `table` type, variables will be stored in that table.|
 
 **About database:**
-**Example:** You declared the variables stored by the addon in the toc file
+**For example:** You declare the addon's saved variables in the toc:
 ```
 ## SavedVariables: ItemInfoOverlayDB
 ```
-Then you can directly use `database = "ItemInfoOverlayDB"`
-Note that the SavedVariables declared by the addon are only loaded after the `ADDON_LOADED` event. If you need to use this variable, please ensure that you register the setting items only after this event, or define in the toc file: `## LoadSavedVariablesFirst: 1`
-# Create Setting Items
-Now, you can define setting items in settings.
-`settings` is an array-type `table`, and you can define setting entries in it like this:
+Then you can directly use `database = "ItemInfoOverlayDB"`.
+One important note is that the SavedVariables declared by the addon are loaded only after the `ADDON_LOADED` event. If you need to use this variable, ensure you register the settings after this event (or later), or define in the toc: `## LoadSavedVariablesFirst: 1`
+
+# Creating Setting Entries
+
+Now, we can define setting entries within `settings`.
+
+`settings` is an array-type `table` where you can define setting entries like this:
 ```lua
 local category = {
     -- ...
@@ -60,62 +68,75 @@ local category = {
             default = true,
         },
         {
-            -- ... More setting entries
+            -- ... more setting entries
         },
         -- ...
     }
     -- ...
 }
-```
-Typically, you need to configure the following for each setting entry
-| Key Name | Type | Required | Description |
-|-|-|-|-|
-| `controlType` | `number` | √ | Determines which type of control this setting entry will initialize |
-| `settingType` | `number` | ? | Determines how to control the variables of the setting item.<br>**Required if the selected `controlType` needs to store variables** |
-| `key` | `string` | √ | The key name for storing setting variables |
-| `name` | `string` | | The name of the setting entry |
-| `tooltip` | `string` | | The mouse tooltip information for the setting entry |
-| `onValueChanged` | `function` | | This function will be called when the setting item is changed |
-| `canSearch` | `boolean` | | When this item is `true` or left empty (`nil`), the entry can be searched using the search function in the settings interface |
-  
-## controlType
-You need to select `controlType` for the setting item to determine how your setting item will be displayed  
-### 1. CHECKBOX
-Will initialize a checkbox. No additional parameters are needed for this type  
-### 2. SLIDER
-Will initialize a slider. You need to add some additional parameters to make it work:
-| Key Name | Type | Required | Description |
-|-|-|-|-|
-| `maxValue` | `number` | √ | The maximum value of the slider's numeric value |
-| `minValue` | `number` | √ | The minimum value of the slider's numeric value |
-| `step` | `number` | √ | Step, the minimum value between two options of the slider |
-| `format` | `function` | | The formatting function for the content displayed on the right side of the slider. If not specified, the original value will be displayed |
-### 3. DROPDOWN
-Will initialize a dropdown menu. You need to add some additional parameters to make it work:
-| Key Name | Type | Required | Description |
-|-|-|-|-|
-| `options` | `table` | √ | The dropdown menu list |
 
-`options` needs to specify an array table, and the content of the array can be `string` or `table`  
-If the content of the array is `string`, the content of the dropdown menu will display the value of the string, and the sequence number of the selected entry in the array will be saved  
-If the content of the array is `table`: it needs to meet one of the following formats:  
-`{"name"}`: Same as `string` type  
-`{"name", "tooltip"}`: The content of the dropdown menu is the first parameter `name`, and includes the mouse tooltip information of the second parameter `tooltip`. The sequence number of the selected entry in the array will be saved  
-`{"context", "name", "tooltip"}`: The content of the dropdown menu is the second parameter `name`, and includes the mouse tooltip information of the third parameter `tooltip`. The content of the first parameter `context` will be saved  
-## 9. BUTTON
-Will initialize a button. This type does not require `settingType`, but you need to add some additional parameters to make it work:
-| Key Name | Type | Required | Description |
+
+```
+Typically, you need to configure the following for each setting entry:
+| Key | Type | Required | Description |
 |-|-|-|-|
-| `execute` | `function` | √ | The function to be executed when the button is pressed |
-| `buttonText` | `string` | | The text displayed on the button |
+|`controlType`|`number`|√|Determines what type of control will be initialized for this setting entry|
+|`settingType`|`number`|?|Determines how to manage the variable for this setting.<br>**If the chosen `controlType` requires storing a variable, this field is mandatory**|
+|`key`|`string`|√|The key name for storing the setting variable|
+|`name`|`string`||The name of the setting entry|
+|`tooltip`|`string`||The tooltip information for the setting entry|
+|`canSearch`|`boolean`||If `false`, this item cannot be found via the search function|
+|`isVisible`|`function`||If this function is defined, this item will only appear in the settings when the function returns `true`|
+|`isModifiable`|`function`||If this function is defined, this setting entry can only be modified when the function returns `true`|
+|`newFeature`|`boolean`||If `true`, a "New" marker will be displayed next to the option to indicate it's a newly added feature|
+|`onValueChanged`|`function`||This function is called when the setting value changes|
+|`subSettings`|array `table`||This table should be an array, used to store additional setting items.<br>If the main setting is a checkbox, the sub-settings will only be editable when this setting is selected|
+
+## controlType
+You need to choose a `controlType` for the setting entry to determine how your setting should be presented.
+
+### 1. CHECKBOX
+Will initialize a checkbox. For this type, you do not need to add extra parameters.
+
+### 2. SLIDER
+Will initialize a slider. You need to add some extra parameters to make it work:
+| Key | Type | Required | Description |
+|-|-|-|-|
+|`maxValue`|`number`|√|The maximum value of the slider|
+|`minValue`|`number`|√|The minimum value of the slider|
+|`step`|`number`|√|Step size, the minimum value between two options on the slider|
+|`format`|`function`||The formatting function for the text displayed on the right side of the slider. If not specified, the raw value will be displayed|
+
+### 3. DROPDOWN
+Will initialize a dropdown menu. You need to add some extra parameters to make it work:
+| Key | Type | Required | Description |
+|-|-|-|-|
+|`options`|`table`|√|The dropdown menu list|
+
+`options` needs to specify an array table. The array content can be `string` or `table`.
+If the array content is `string`, the dropdown menu will display the string value, and it will save the index of the selected item in the array.
+If the array content is `table`: it must satisfy one of the following formats:
+`{"name"}`: Same as `string` type.
+`{"name", "tooltip"}`: The dropdown menu content is the first parameter `name`, and includes a tooltip from the second parameter `tooltip`. It will save the index of the selected item in the array.
+`{"context", "name", "tooltip"}`: The dropdown menu content is the second parameter `name`, and includes a tooltip from the third parameter `tooltip`. It will save the content of the first parameter `context`.
+
+### 9. BUTTON
+Will initialize a button. This type does not require `settingType`, but you need to add some extra parameters to make it work:
+| Key | Type | Required | Description |
+|-|-|-|-|
+|`execute`|`function`|√|The function to execute when the button is pressed|
+|`buttonText`|`string`||The text displayed on the button|
+
 ### 10. SECTION_HEADER
-Will initialize a section header. This type does not require `settingType` and only needs `name` to be displayed
+Will initialize a section header. This type does not require `settingType`; only a `name` is needed to display it.
+
 ### Composite Controls
-If you want to initialize a control with multiple controls at the same time, please refer to the following:  
-This is a composite control of a checkbox + dropdown menu, where the checkbox is the main control and the dropdown menu is the attached control
+If you want to initialize a control that contains multiple controls, please refer to:
+
+This is a composite control of a checkbox + dropdown menu. The checkbox is the main control, and the dropdown is the additional control.
 ```lua
 {
-    -- Automatic Repair
+    -- Auto Repair
     controlType = LibBlzSettings.CONTROL_TYPE.CHECKBOX_AND_DROPDOWN,
     settingType = LibBlzSettings.SETTING_TYPE.ADDON_VARIABLE,
     name = L["automatic.autoRepair.title"],
@@ -133,45 +154,56 @@ This is a composite control of a checkbox + dropdown menu, where the checkbox is
     }
 },
 ```
-You need to define the setting entry like defining `CHECKBOX` and define the sub-setting item `dropdown`  
-Except for not needing to specify `controlType`, the sub-setting item is exactly the same as a regular setting item
-**Supported Composite Controls List:**
-| Serial Number | Name | Main Control | Sub Control | Sub Control Key Name | Description |
+You need to define the setting entry as you would for a `CHECKBOX`, and define a child setting `dropdown`.
+The child setting is exactly the same as a regular setting entry, except it does not need to specify `controlType`.
+
+**List of Supported Composite Controls:**
+| No. | Name | Main Control | Child Control | Child Control Key | Description |
 |-|-|-|-|-|-|
-| 22 | `CHECKBOX_AND_SLIDER` | [CHECKBOX](#1-checkbox) | [SLIDER](#2-slider) | `slider` | Checkbox and Slider |
-| 23 | `CHECKBOX_AND_DROPDOWN` | [CHECKBOX](#1-checkbox) | [DROPDOWN](#3-dropdown) | `dropdown` | Checkbox and Dropdown Menu |
-| 29 | `CHECKBOX_AND_BUTTON` | [CHECKBOX](#1-checkbox) | [BUTTON](#9-button) | `button` | Checkbox and Button |
+|22|`CHECKBOX_AND_SLIDER`|[CHECKBOX](#1-checkbox)|[SLIDER](#2-slider)|`slider`|Checkbox and Slider|
+|23|`CHECKBOX_AND_DROPDOWN`|[CHECKBOX](#1-checkbox)|[DROPDOWN](#3-dropdown)|`dropdown`|Checkbox and Dropdown Menu|
+|29|`CHECKBOX_AND_BUTTON`|[CHECKBOX](#1-checkbox)|[BUTTON](#9-button)|`button`|Checkbox and Button|
+
 ### 52. CUSTOM_FRAME
-You can add a custom frame to the settings page as needed  
-You need to define the frame template in xml and add parameters to make it work:  
-| Key Name | Type | Required | Description |
+
+You can add a custom frame in the settings page according to your needs.
+You need to define the frame template in xml and add parameters to make it work:
+| Key | Type | Required | Description |
 |-|-|-|-|
-| `template` | `string` | √ | The template for creating the frame |
+|`template`|`string`|√|The template for creating the frame|
+
 ### 101. LIB_SHARED_MEDIA_DROPDOWN
-LibBlzSettings provides a special dropdown menu to select media materials registered in the LibSharedMedia-3.0 library  
-To use this control, you must load the LibSharedMedia-3.0 library  
-| Key Name | Type | Required | Description |
+LibBlzSettings provides a special dropdown menu to select media assets registered in the LibSharedMedia-3.0 library.
+To use this control, you must load the LibSharedMedia-3.0 library.
+| Key | Type | Required | Description |
 |-|-|-|-|
-| `mediaType` | `string` | √ | The selectable media category in the LibSharedMedia-3.0 library |
+|`mediaType`|`string`|√|The media category available for selection in the LibSharedMedia-3.0 library|
+
 ## settingType
-After defining the control type, you also need to define the way to store variables:  
-`settingType` is responsible for determining how your variables are stored
+After defining the control type, you also need to define how the variable is stored:
+`settingType` determines how your variable should be stored.
 LibBlzSettings provides two methods: `ADDON_VARIABLE` and `PROXY`
+
 ### 1. ADDON_VARIABLE
-For `ADDON_VARIABLE`, the configuration you make will be stored in the `database` specified in your `category`. Of course, you can also define a separate `database` for each setting item
-| Key Name | Type | Required | Description |
+For `ADDON_VARIABLE`, the configuration you make will be stored in the `database` you specified in the `category`. Of course, you can also define a separate `database` for each setting entry.
+| Key | Type | Required | Description |
 |-|-|-|-|
-| `default` | Depends on `controlType` | | The default setting value |
-| `database` | `table` or `string` | | Follows the same rules as the `database` key defined in the category. This value will determine which table this variable is stored in |
+|`default`|Depends on `controlType`||The default value for the setting|
+|`database`|`table` or `string`||Same rules as the `database` key defined in the category. This value determines which table the variable is stored in|
+
 ### 2. PROXY
 The `PROXY` type will call functions to determine the value. You need to add two functions to make it work:
-| Key Name | Type | Required | Description |
+| Key | Type | Required | Description |
 |-|-|-|-|
-| `getValue` | `function` | √ | The function that returns the value of this setting |
-| `setValue` | `function` | √ | The function to be called when this setting item is changed |
-# Register the Layout
-After completing your category table, it's time to register your settings interface
-```
+|`getValue`|`function`|√|Function that returns the current value of this setting|
+|`setValue`|`function`|√|Function to be called when this setting is changed|
+
+# Registering the Layout
+
+After completing your category table, it's time to register your settings interface.
+
+```lua
 LibBlzSettings:RegisterVerticalSettingsTable("YourAddOnName", category)
 ```
-Note: Before registering the settings interface, please ensure that the database table used for storing data has been initialized; otherwise, the setting items may not be saved!
+
+Note: Before registering the settings interface, ensure that the database table used for storing data has been initialized. Otherwise, setting entries may not be saved!
