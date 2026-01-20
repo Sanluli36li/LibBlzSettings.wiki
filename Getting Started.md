@@ -36,6 +36,7 @@ local category = {
 | `settings` | `table` | √ | This table should be an array used to store setting entries |
 | `subCategory` | Array-type `table` | | This table should be an array used to store sub-layouts, and the data structure of array elements is exactly the same as that of category |
 | `database` | `table` or `string` | | The database table used to store variables, which will be applied to all setting items and sub-categories<br>If it is of `table` type, variables will be directly stored in this table<br>If it is of `string` type and the global variable corresponding to this name is a `table` type, variables will be stored in that table |
+
 **About database:**
 **Example:** You declared the variables stored by the addon in the toc file
 ```
@@ -94,6 +95,7 @@ Will initialize a dropdown menu. You need to add some additional parameters to m
 | Key Name | Type | Required | Description |
 |-|-|-|-|
 | `options` | `table` | √ | The dropdown menu list |
+
 `options` needs to specify an array table, and the content of the array can be `string` or `table`  
 If the content of the array is `string`, the content of the dropdown menu will display the value of the string, and the sequence number of the selected entry in the array will be saved  
 If the content of the array is `table`: it needs to meet one of the following formats:  
