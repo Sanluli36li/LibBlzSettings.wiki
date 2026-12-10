@@ -9,9 +9,9 @@ Libs\LibStub\LibStub.lua
 Libs\LibBlzSettings-1.0\LibBlzSettings-1.0.xml
 ```
 
-The XML loads `LibBlzSettings-1.0.lua` (the library itself) followed by `ExtraControls.lua` (optional extras). The latter uses the core `RegisterControl` API to add the editbox `EDITBOX` (4) and the checkbox + editbox composite `CHECKBOX_AND_EDITBOX` (24); both need a caller-provided XML template. See [Extra Controls](ExtraControls) for the full description.
+The XML loads `LibBlzSettings-1.0.lua` (the library itself) followed by `ExtraControls.lua` (optional extras). See [Extra Controls](ExtraControls) for which controls it adds and how to use them.
 
-If you do not need those two controls, load only the library file and skip `ExtraControls.lua` entirely:
+If you do not need the extra controls, load only the library file and skip `ExtraControls.lua` entirely:
 
 ```
 Libs\LibStub\LibStub.lua
@@ -23,7 +23,7 @@ Difference between the two ways:
 | Loaded file | Available controls | Notes |
 | --- | --- | --- |
 | `LibBlzSettings-1.0.xml` | All | Library + extras, works out of the box |
-| `LibBlzSettings-1.0.lua` | All except `EDITBOX` and `CHECKBOX_AND_EDITBOX` | Smaller; those two constants are defined in `ExtraControls.lua` as well, so they are `nil` here and configs using them are skipped as an unknown `controlType` (recorded in `invalidSettings`) |
+| `LibBlzSettings-1.0.lua` | All except the extra controls | Smaller; the extra control constants are defined in `ExtraControls.lua`, so they are `nil` here and configs using them are skipped as an unknown `controlType` (recorded in `invalidSettings`) |
 
 `LibStub` is always required. Category structure, `settingType`, `COLOR`, the composite controls and `OpenToCategory` do not depend on `ExtraControls.lua`.
 
@@ -169,19 +169,16 @@ Choose a `controlType` to decide how the entry is presented.
 | `CHECKBOX` | 1 | Checkbox | Yes |
 | `SLIDER` | 2 | Slider | Yes |
 | `DROPDOWN` | 3 | Dropdown | Yes |
-| `EDITBOX` | 4 | Editbox (bring your own XML template) | Yes |
 | `COLOR` | 5 | Color swatch (Blizzard template) | Yes |
 | `BUTTON` | 9 | Button | No |
 | `SECTION_HEADER` | 10 | Section header | No |
 | `CHECKBOX_AND_SLIDER` | 22 | Checkbox + slider | Yes (child `slider`) |
 | `CHECKBOX_AND_DROPDOWN` | 23 | Checkbox + dropdown | Yes (child `dropdown`) |
-| `CHECKBOX_AND_EDITBOX` | 24 | Checkbox + editbox (bring your own XML template) | Yes (child `editbox`) |
 | `CHECKBOX_AND_BUTTON` | 29 | Checkbox + button | Yes (child `button`) |
 | `CUSTOM_SETTINGS_CONTROL` | 51 | Custom control | Yes (plus `varType`) |
 | `CUSTOM_FRAME` | 52 | Custom frame (not a control, e.g. preview/header) | No |
 | `LIB_SHARED_MEDIA_DROPDOWN` | 101 | LibSharedMedia dropdown | Yes |
 
-`EDITBOX` (4) and `CHECKBOX_AND_EDITBOX` (24) come from the optional `ExtraControls.lua` — see [Extra Controls](ExtraControls); every other control in the table lives in the core `LibBlzSettings-1.0.lua`.
 
 ### 1. CHECKBOX
 
@@ -297,10 +294,6 @@ Initializes a dropdown. Extra parameters:
 },
 ```
 
-### 4. EDITBOX
-
-**This control comes from the optional `ExtraControls.lua`** and needs a caller-provided XML template. See [Extra Controls](ExtraControls) for the template, a screenshot and a complete example.
-
 ### 5. COLOR
 
 Initializes a color swatch built on Blizzard's `SettingsColorSwatchControlTemplate`:
@@ -369,10 +362,8 @@ A composite control is a checkbox (the main control) plus one child control. Def
 | --- | --- | --- | --- | --- | --- |
 | 22 | `CHECKBOX_AND_SLIDER` | [CHECKBOX](#1-checkbox) | [SLIDER](#2-slider) | `slider` | Checkbox and slider |
 | 23 | `CHECKBOX_AND_DROPDOWN` | [CHECKBOX](#1-checkbox) | [DROPDOWN](#3-dropdown) | `dropdown` | Checkbox and dropdown |
-| 24 | `CHECKBOX_AND_EDITBOX` | [CHECKBOX](#1-checkbox) | [EDITBOX](#4-editbox) | `editbox` | Checkbox and editbox (`template` goes on the parent) |
 | 29 | `CHECKBOX_AND_BUTTON` | [CHECKBOX](#1-checkbox) | [BUTTON](#9-button) | `button` | Checkbox and button |
 
-`CHECKBOX_AND_EDITBOX` (24) likewise comes from `ExtraControls.lua`, with `template` on the parent entry — see [Extra Controls](ExtraControls). The other composite controls are part of the core.
 
 The `CHECKBOX_AND_BUTTON` child also accepts `requireSet` (`boolean`), passed to the template as `clickRequiresSet` so the button follows the checkbox state.
 
@@ -423,10 +414,6 @@ The `CHECKBOX_AND_BUTTON` child also accepts `requireSet` (`boolean`), passed to
     },
 },
 ```
-
-#### CHECKBOX_AND_EDITBOX (24)
-
-**This control comes from the optional `ExtraControls.lua`**, with `template` on the parent entry. See [Extra Controls](ExtraControls) for the screenshot, template and example.
 
 #### CHECKBOX_AND_BUTTON (29)
 
@@ -596,8 +583,8 @@ Common causes:
 # Extending
 
 - `LibBlzSettings.ModifiedClickOptions(mustChooseKey, altTooltip, ctrlTooltip, shiftTooltip, noneTooltip)`: builds a modifier-key dropdown option list (`ALT` / `CTRL` / `SHIFT`, plus `NONE` when `mustChooseKey` is `false`), handy for key-binding style settings.
-- `LibBlzSettings.RegisterControl(name, buildFunction, requireArguments, settingMeta)`: registers a new control type. The editbox control in `ExtraControls.lua` is a working example.
-- `ExtraControls.lua` is an optional extra: it only uses the API above to add `EDITBOX` and `CHECKBOX_AND_EDITBOX`. Loading and control details live on the [Extra Controls](ExtraControls) page.
+- `LibBlzSettings.RegisterControl(name, buildFunction, requireArguments, settingMeta)`: registers a new control type; `ExtraControls.lua` is a working example.
+- `ExtraControls.lua` is an optional extra; how to load it and which controls it adds is covered on the [Extra Controls](ExtraControls) page.
 
 ## ModifiedClickOptions example
 
@@ -634,7 +621,7 @@ Main changes since the previous version of this page (January 2026):
 
 1. Categories now nest to any depth; sub-categories can use a `frame` for canvas layout; `OpenToCategory` was added.
 2. The `COLOR` control moved into the library core and now uses Blizzard's `SettingsColorSwatchControlTemplate` — no XML template or mixin needed, values saved as `#rrggbb`.
-3. `EDITBOX` and `CHECKBOX_AND_EDITBOX` are now documented on their own page, [Extra Controls](ExtraControls) (template and mixin provided by the caller).
+3. The extension controls are documented on their own page, [Extra Controls](ExtraControls).
 4. `LibBlzSettings.debug` and `LibBlzSettings.invalidSettings` were added; config errors are no longer completely silent.
 5. Dropdown `options` accept `{value, "Text", "Tooltip"}` and the named `{name =, value =, tooltip =}` form; non-numeric values switch the entry to a string setting; invalid shapes are skipped with a reason.
 6. `isVisible` now uses the official `AddShownPredicate` instead of overwriting existing display predicates.
