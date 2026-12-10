@@ -594,6 +594,8 @@ The function returns `category, layout` so you can keep them for later use.
 
 Once registered, the category shows up under `ESC` -> `Options` -> `AddOns` (red box below):
 
+![Category in the options panel](image/category.png)
+
 Note: make sure the database table is initialized before registering, otherwise settings may never be saved.
 
 # Opening a Category
@@ -644,6 +646,8 @@ Common causes:
 ## ModifiedClickOptions example
 
 `ModifiedClickOptions` returns the `options` array a dropdown wants (each item is `{value =, name =, tooltip =}`, with `name` taken from `ALT_KEY` / `CTRL_KEY` / `SHIFT_KEY` / `NONE_KEY`), so there is no `options = { ... }` sub-table to write by hand: assign the call result to `options` right inside the setting entry. The stored values are the strings `"ALT"` / `"CTRL"` / `"SHIFT"` / `"NONE"`, so the dropdown automatically switches to string storage.
+
+![Modified click dropdown](image/dropdown-modified-click.png)
 
 ```lua
 settings = {
