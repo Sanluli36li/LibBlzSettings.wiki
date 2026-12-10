@@ -102,6 +102,8 @@ local category = {
 }
 ```
 
+![Sub-category nesting in the sidebar](image/subcategory-tree.png)
+
 In the shot, `Debug` sits one level below `Advanced`, and `Profile` is a sibling of `Advanced`.
 
 Constraints:
