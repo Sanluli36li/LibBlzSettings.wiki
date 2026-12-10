@@ -102,6 +102,8 @@ local category = {
 }
 ```
 
+In the shot, `Debug` sits one level below `Advanced`, and `Profile` is a sibling of `Advanced`.
+
 Constraints:
 
 1. Every sub-category needs a string `name`, otherwise it is skipped.
@@ -590,6 +592,8 @@ LibBlzSettings:RegisterVerticalSettingsTable("YourAddOnName", category)
 
 The function returns `category, layout` so you can keep them for later use.
 
+Once registered, the category shows up under `ESC` -> `Options` -> `AddOns` (red box below):
+
 Note: make sure the database table is initialized before registering, otherwise settings may never be saved.
 
 # Opening a Category
@@ -636,6 +640,33 @@ Common causes:
 - `LibBlzSettings.ModifiedClickOptions(mustChooseKey, altTooltip, ctrlTooltip, shiftTooltip, noneTooltip)`: builds a modifier-key dropdown option list (`ALT` / `CTRL` / `SHIFT`, plus `NONE` when `mustChooseKey` is `false`), handy for key-binding style settings.
 - `LibBlzSettings.RegisterControl(name, buildFunction, requireArguments, settingMeta)`: registers a new control type. The editbox control in `ExtraControls.lua` is a working example.
 - `ExtraControls.lua` is an optional extra: it only uses the API above to add `EDITBOX` and `CHECKBOX_AND_EDITBOX` to the core. Skip loading it when you do not need them; nothing else in the library is affected.
+
+## ModifiedClickOptions example
+
+`ModifiedClickOptions` returns the `options` array a dropdown wants (each item is `{value =, name =, tooltip =}`, with `name` taken from `ALT_KEY` / `CTRL_KEY` / `SHIFT_KEY` / `NONE_KEY`), so there is no `options = { ... }` sub-table to write by hand: assign the call result to `options` right inside the setting entry. The stored values are the strings `"ALT"` / `"CTRL"` / `"SHIFT"` / `"NONE"`, so the dropdown automatically switches to string storage.
+
+```lua
+settings = {
+    {
+        controlType = LibBlzSettings.CONTROL_TYPE.DROPDOWN,
+        settingType = LibBlzSettings.SETTING_TYPE.ADDON_VARIABLE,
+        name = "Modified Click",
+        tooltip = "Modifier key used when opening or using items.",
+        key = "keybinding.modifiedClick",
+        default = "NONE",       -- stored value is "ALT" / "CTRL" / "SHIFT" / "NONE"
+        options = LibBlzSettings.ModifiedClickOptions(
+            false,              -- false = no modifier required, so a "NONE" option is added
+            "Alt + Click",
+            "Ctrl + Click",
+            "Shift + Click",
+            "None"
+        ),
+        onValueChanged = function (value)
+            print("modified click =", value)
+        end,
+    },
+},
+```
 
 # Recent Changes
 
