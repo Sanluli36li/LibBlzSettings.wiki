@@ -1,13 +1,34 @@
 # Getting Started
 
-Before you begin, you need to add `LibStub` and `LibBlzSettings-1.0` to your addon folder
-and add the following to your toc file:
+## Dependencies and Loading
+
+Before you begin, you need to add `LibStub` and `LibBlzSettings-1.0` to your addon folder, and add the following to your toc file:
+
 ```
 Libs\LibStub\LibStub.lua
 Libs\LibBlzSettings-1.0\LibBlzSettings-1.0.xml
 ```
 
+The XML loads `LibBlzSettings-1.0.lua` (the library itself) followed by `ExtraControls.lua` (optional extras). `ExtraControls.lua` currently contains just the two controls Blizzard never implemented: the editbox `EDITBOX` (4) and the checkbox + editbox composite `CHECKBOX_AND_EDITBOX` (24); both require a caller-provided XML template.
+
+If you do not need those two controls, load only the library file and skip `ExtraControls.lua` entirely:
+
+```
+Libs\LibStub\LibStub.lua
+Libs\LibBlzSettings-1.0\LibBlzSettings-1.0.lua
+```
+
+Difference between the two ways:
+
+| Loaded file | Available controls | Notes |
+| --- | --- | --- |
+| `LibBlzSettings-1.0.xml` | All | Library + extras, works out of the box |
+| `LibBlzSettings-1.0.lua` | All except `EDITBOX` and `CHECKBOX_AND_EDITBOX` | Smaller; those two constants are defined in `ExtraControls.lua` as well, so they are `nil` here and configs using them are skipped as an unknown `controlType` (recorded in `invalidSettings`) |
+
+`LibStub` is always required. Category structure, `settingType`, `COLOR`, the composite controls and `OpenToCategory` do not depend on `ExtraControls.lua`.
+
 To call LibBlzSettings in lua:
+
 ```lua
 local LibBlzSettings = LibStub("LibBlzSettings-1.0")
 ```
@@ -29,32 +50,72 @@ local category = {
         },
         -- ...
     },
-    subCategory = {
+    subCategorys = {
         -- Optional
         -- ...
-    }
+    },
 }
 ```
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`name`|`string`|√|Will be displayed as the category name under `ESC`->`Options`->`AddOns`, and will also be shown as the header|
-|`settings`|`table`|√|This table should be an array, used to store setting entries|
-|`subCategory`|array `table`||This table should be an array, used to store sub-layouts. The data structure of the array elements is exactly the same as `category`|
-|`database`|`table` or `string`||The database table used to store variables, applied to all setting entries and sub-categories.<br>If it is a `table` type, variables will be stored directly in this table.<br>If it is a `string` type and the global variable corresponding to this name is a `table` type, variables will be stored in that table.|
+|`name`|`string`|√|Displayed as the category name under `ESC`->`Options`->`AddOns`, and used as the header. Falls back to the addon name for the root category|
+|`settings`|array `table`||This table should be an array, used to store setting entries|
+|`subCategorys`|array `table`||This table should be an array of sub-layouts. Each element has exactly the same structure as `category`|
+|`database`|`table` or `string`||The database table used to store variables, applied to all setting entries and sub-categories.<br>If it is a `table`, variables are stored directly in it.<br>If it is a `string` and the global variable with that name is a `table`, variables are stored in that table|
+|`frame`|`Frame` or `string`||If set, the category uses a canvas layout and shows this frame (frame object or frame name). Such a category is a leaf page: `settings` and sub-categories are not initialized|
+
+> Note: the key is **`subCategorys`** (with a trailing s). The old wiki and samples wrote `subCategory`, which was a typo — with the wrong key the sub-categories simply never appear.
 
 **About database:**
-**For example:** You declare the addon's saved variables in the toc:
+
+**For example:** you declare the addon's saved variables in the toc:
+
 ```
 ## SavedVariables: ItemInfoOverlayDB
 ```
+
 Then you can directly use `database = "ItemInfoOverlayDB"`.
-One important note is that the SavedVariables declared by the addon are loaded only after the `ADDON_LOADED` event. If you need to use this variable, ensure you register the settings after this event (or later), or define in the toc: `## LoadSavedVariablesFirst: 1`
+
+One important note: the SavedVariables declared by the addon are loaded only after the `ADDON_LOADED` event. If you need to use this variable, make sure you register the settings at or after that event, or define `## LoadSavedVariablesFirst: 1` in the toc.
+
+If `database` is a string that does not resolve to a `table` (typo, or SavedVariables not loaded yet), the problem is recorded in `invalidSettings` and **none of the settings in that category will be saved**. A per-entry `database` that fails to resolve falls back to the inherited database instead.
+
+# Creating Sub-Categories
+
+Every element of `subCategorys` has exactly the same structure as `category`, and nesting can go to any depth:
+
+```lua
+local category = {
+    name = "Item Overlay",
+    database = "ItemInfoOverlayDB",
+    settings = { --[[ ... ]] },
+    subCategorys = {
+        {
+            name = "Advanced",
+            settings = { --[[ ... ]] },
+            subCategorys = {
+                {
+                    name = "Debug",
+                    settings = { --[[ ... ]] },
+                },
+            },
+        },
+    },
+}
+```
+
+Constraints:
+
+1. Every sub-category needs a string `name`, otherwise it is skipped.
+2. Only vertical-layout categories (no `frame`) can nest further; canvas categories are leaf pages.
+3. The internal registry key is built as `<addOnName>.<name>.<name>...`; `OpenToCategory` relies on this path.
+4. Blizzard's settings search only reaches two levels deep. Entries deeper than that cannot be found by search, but the sidebar and jumping still work.
 
 # Creating Setting Entries
 
-Now, we can define setting entries within `settings`.
+Now we can define setting entries in `settings`. `settings` is an array-type `table`:
 
-`settings` is an array-type `table` where you can define setting entries like this:
 ```lua
 local category = {
     -- ...
@@ -74,66 +135,166 @@ local category = {
     }
     -- ...
 }
-
-
 ```
-Typically, you need to configure the following for each setting entry:
+
+Typically, you configure the following for each setting entry:
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`controlType`|`number`|√|Determines what type of control will be initialized for this setting entry|
-|`settingType`|`number`|?|Determines how to manage the variable for this setting.<br>**If the chosen `controlType` requires storing a variable, this field is mandatory**|
-|`key`|`string`|√|The key name for storing the setting variable|
+|`controlType`|`number`|√|Determines what type of control is initialized for this entry|
+|`settingType`|`number`|?|Determines how the setting's variable is managed.<br>**Required when the chosen `controlType` stores a variable**|
+|`key`|`string`|√|Key name used to store the setting variable. Not needed by pure UI elements (`BUTTON`, `SECTION_HEADER`, `CUSTOM_FRAME`)|
 |`name`|`string`||The name of the setting entry|
-|`tooltip`|`string`||The tooltip information for the setting entry|
-|`canSearch`|`boolean`||If `false`, this item cannot be found via the search function|
-|`isVisible`|`function`||If this function is defined, this item will only appear in the settings when the function returns `true`|
-|`isModifiable`|`function`||If this function is defined, this setting entry can only be modified when the function returns `true`|
-|`newFeature`|`boolean`||If `true`, a "New" marker will be displayed next to the option to indicate it's a newly added feature|
-|`onValueChanged`|`function`||This function is called when the setting value changes|
-|`subSettings`|array `table`||This table should be an array, used to store additional setting items.<br>If the main setting is a checkbox, the sub-settings will only be editable when this setting is selected|
+|`tooltip`|`string`||The tooltip of the setting entry|
+|`default`|depends on control||Default value. Auto-filled by type when omitted, see below|
+|`canSearch`|`boolean`||If `false`, this entry cannot be found by search|
+|`isVisible`|`function`||If defined, the entry is shown only while the function returns `true` (evaluated every time it is displayed)|
+|`isModifiable`|`function`||If defined, the entry can only be modified while the function returns `true`|
+|`require`|`function`||Called once at **registration time**; returning `false` skips the entry silently. Good for "only register when a library is present"; use `isVisible` for dynamic visibility|
+|`newFeature`|`boolean`||If `true`, a "New" marker is shown next to the option|
+|`onValueChanged`|`function`||Called when the value changes, with the new value as the argument|
+|`subSettings`|array `table`||An array of additional setting entries.<br>For a checkbox parent, sub-settings become editable only while the parent is checked|
+|`subSettingsModifiable`|`function`||Custom editability predicate for sub-settings. When omitted, the parent setting's value (checkbox state) is used|
 
-## controlType
-You need to choose a `controlType` for the setting entry to determine how your setting should be presented.
+## About default
+
+- When `default` is omitted it is filled by type: `Boolean` → `false`, `Number` → `minValue` (or `1`), `String` → `""`.
+- A `default` whose type does not match is converted: `Boolean` counts as on only for an explicit `true`; `Number` goes through `tonumber` and falls back to `minValue`; `String` goes through `tostring`. Conversions are recorded in `invalidSettings`.
+- Numeric defaults are clamped into `[minValue, maxValue]` so the slider never starts out of range.
+
+# controlType
+
+Choose a `controlType` to decide how the entry is presented.
+
+| Control | Value | Description | Needs `settingType`/`key` |
+|-|-|-|-|
+|`CHECKBOX`|1|Checkbox|Yes|
+|`SLIDER`|2|Slider|Yes|
+|`DROPDOWN`|3|Dropdown|Yes|
+|`EDITBOX`|4|Editbox (bring your own XML template)|Yes|
+|`COLOR`|5|Color swatch (Blizzard template)|Yes|
+|`BUTTON`|9|Button|No|
+|`SECTION_HEADER`|10|Section header|No|
+|`CHECKBOX_AND_SLIDER`|22|Checkbox + slider|Yes (child `slider`)|
+|`CHECKBOX_AND_DROPDOWN`|23|Checkbox + dropdown|Yes (child `dropdown`)|
+|`CHECKBOX_AND_EDITBOX`|24|Checkbox + editbox (bring your own XML template)|Yes (child `editbox`)|
+|`CHECKBOX_AND_BUTTON`|29|Checkbox + button|Yes (child `button`)|
+|`CUSTOM_SETTINGS_CONTROL`|51|Custom control|Yes (plus `varType`)|
+|`CUSTOM_FRAME`|52|Custom frame (not a control, e.g. preview/header)|No|
+|`LIB_SHARED_MEDIA_DROPDOWN`|101|LibSharedMedia dropdown|Yes|
+
+`EDITBOX` (4) and `CHECKBOX_AND_EDITBOX` (24) come from `ExtraControls.lua` and need that file loaded alongside the library; every other control in the table lives in the core `LibBlzSettings-1.0.lua`.
 
 ### 1. CHECKBOX
-Will initialize a checkbox. For this type, you do not need to add extra parameters.
+
+Initializes a checkbox. No extra parameters are needed.
 
 ### 2. SLIDER
-Will initialize a slider. You need to add some extra parameters to make it work:
+
+Initializes a slider. Extra parameters:
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`maxValue`|`number`|√|The maximum value of the slider|
-|`minValue`|`number`|√|The minimum value of the slider|
-|`step`|`number`|√|Step size, the minimum value between two options on the slider|
-|`format`|`function`||The formatting function for the text displayed on the right side of the slider. If not specified, the raw value will be displayed|
+|`maxValue`|`number`|√|Maximum value of the slider|
+|`minValue`|`number`|√|Minimum value of the slider|
+|`step`|`number`|√|Step size, must be greater than 0|
+|`format`|`function`||Formatter for the text on the right of the slider. Raw value is shown when omitted|
+
+An entry with `step <= 0` or `minValue > maxValue` is treated as a config error and skipped.
 
 ### 3. DROPDOWN
-Will initialize a dropdown menu. You need to add some extra parameters to make it work:
+
+Initializes a dropdown. Extra parameters:
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`options`|`table`|√|The dropdown menu list|
+|`options`|`table`|√|The dropdown list; must be a non-empty array|
+|`isCheckboxDropdown`|`boolean`||When `true`, uses a multi-select (checkbox) dropdown and stores the option index as the flag bit|
 
-`options` needs to specify an array table. The array content can be `string` or `table`.
-If the array content is `string`, the dropdown menu will display the string value, and it will save the index of the selected item in the array.
-If the array content is `table`: it must satisfy one of the following formats:
-`{"name"}`: Same as `string` type.
-`{"name", "tooltip"}`: The dropdown menu content is the first parameter `name`, and includes a tooltip from the second parameter `tooltip`. It will save the index of the selected item in the array.
-`{"context", "name", "tooltip"}`: The dropdown menu content is the second parameter `name`, and includes a tooltip from the third parameter `tooltip`. It will save the content of the first parameter `context`.
+`options` accepts the following shapes. The display text must be a string:
+
+| Shape | Displayed | Stored value |
+|-|-|-|
+|`"Text"`|Text|Index in the array|
+|`{"Text"}`|Text|Index|
+|`{"Text", "Tooltip"}`|Text, with the second value as tooltip|Index|
+|`{value, "Text", "Tooltip"}`|Text, with the third value as tooltip|`value`|
+|`{name = "Text", value = value, tooltip = "Tooltip"}`|Text, with `tooltip`|`value`, index when omitted|
+
+- Array shapes accept at most 3 elements; longer ones are invalid.
+- If the stored value is not a number (e.g. a string enum), the entry automatically switches to a string setting.
+- In a checkbox dropdown, a numeric `value` from the three-element shape is used as-is; a non-number falls back to the index. With nothing selected the control shows "None".
+- If any single option is malformed, the whole dropdown is skipped and the reason recorded — it is not dropped silently one option at a time.
+
+### 4. EDITBOX
+
+**This control comes from `ExtraControls.lua`** and needs that file loaded (the default `LibBlzSettings-1.0.xml` already includes it). With only `LibBlzSettings-1.0.lua` the control does not exist and such an entry is skipped.
+
+Initializes an editbox. The library intentionally ships no default template (identical template names would collide when several addons embed the library), so define one in your own XML with the mixin (`LibBlzSettingsEditboxControlMixin`, also defined in `ExtraControls.lua`):
+
+```xml
+<Frame name="_____EditboxControlTemplate" inherits="SettingsListElementTemplate" mixin="LibBlzSettingsEditboxControlMixin" virtual="true">
+    <Size x="280" y="26"/>
+    <Scripts>
+        <OnLoad method="OnLoad"/>
+    </Scripts>
+</Frame>
+```
+
+```lua
+{
+    controlType = LibBlzSettings.CONTROL_TYPE.EDITBOX,
+    settingType = LibBlzSettings.SETTING_TYPE.ADDON_VARIABLE,
+    name = "Command line",
+    key = "commandLine",
+    default = "",
+    template = "_____EditboxControlTemplate",
+},
+```
+
+Replace `_____` with your own unique prefix. The entry is skipped when `template` is missing or unknown. The editbox width follows the row width, and the caret no longer jumps to the end while typing.
+
+### 5. COLOR
+
+Initializes a color swatch built on Blizzard's `SettingsColorSwatchControlTemplate`:
+
+- You do **not** need to declare a template or mixin in XML anymore. The old `LibBlzSettingsColorControlMixin` still exists only as an empty mixin so legacy XML keeps loading.
+- The saved format is `#rrggbb` (6-digit hex, no alpha). Blizzard's control does not support alpha and the library does no alpha conversion.
+- `default` is also `#rrggbb`; unparsable values fall back to white.
+- `onValueChanged` receives a `#rrggbb` string.
+- Both `ADDON_VARIABLE` and `PROXY` are supported.
+
+```lua
+{
+    controlType = LibBlzSettings.CONTROL_TYPE.COLOR,
+    settingType = LibBlzSettings.SETTING_TYPE.ADDON_VARIABLE,
+    name = "Highlight Color",
+    key = "highlightColor",
+    default = "#ffd100",
+},
+```
 
 ### 9. BUTTON
-Will initialize a button. This type does not require `settingType`, but you need to add some extra parameters to make it work:
+
+Initializes a button. It needs neither `settingType` nor `key`, but does need:
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`execute`|`function`|√|The function to execute when the button is pressed|
-|`buttonText`|`string`||The text displayed on the button|
+|`execute`|`function`|√|Function executed when pressed|
+|`buttonText`|`string`||Text shown on the button|
+
+`name` may be omitted; no empty title bar is drawn then, and search tags use `buttonText`.
 
 ### 10. SECTION_HEADER
-Will initialize a section header. This type does not require `settingType`; only a `name` is needed to display it.
+
+Initializes a section header. It needs neither `settingType` nor `key`; `name` (string) is required and `tooltip` is optional.
 
 ### Composite Controls
-If you want to initialize a control that contains multiple controls, please refer to:
 
-This is a composite control of a checkbox + dropdown menu. The checkbox is the main control, and the dropdown is the additional control.
+To build a control that contains several controls, see the example below.
+
+This is a checkbox + dropdown composite: the checkbox is the main control and the dropdown is the child.
+
 ```lua
 {
     -- Auto Repair
@@ -154,56 +315,148 @@ This is a composite control of a checkbox + dropdown menu. The checkbox is the m
     }
 },
 ```
-You need to define the setting entry as you would for a `CHECKBOX`, and define a child setting `dropdown`.
-The child setting is exactly the same as a regular setting entry, except it does not need to specify `controlType`.
 
-**List of Supported Composite Controls:**
-| No. | Name | Main Control | Child Control | Child Control Key | Description |
+Define the entry as you would a `CHECKBOX`, then define the child setting. A child is exactly like a regular entry except it does not specify `controlType`; its `name` / `tooltip` fall back to the parent's when omitted.
+
+**Supported composite controls:**
+
+| No. | Name | Main Control | Child Control | Child Key | Description |
 |-|-|-|-|-|-|
-|22|`CHECKBOX_AND_SLIDER`|[CHECKBOX](#1-checkbox)|[SLIDER](#2-slider)|`slider`|Checkbox and Slider|
-|23|`CHECKBOX_AND_DROPDOWN`|[CHECKBOX](#1-checkbox)|[DROPDOWN](#3-dropdown)|`dropdown`|Checkbox and Dropdown Menu|
-|29|`CHECKBOX_AND_BUTTON`|[CHECKBOX](#1-checkbox)|[BUTTON](#9-button)|`button`|Checkbox and Button|
+|22|`CHECKBOX_AND_SLIDER`|[CHECKBOX](#1-checkbox)|[SLIDER](#2-slider)|`slider`|Checkbox and slider|
+|23|`CHECKBOX_AND_DROPDOWN`|[CHECKBOX](#1-checkbox)|[DROPDOWN](#3-dropdown)|`dropdown`|Checkbox and dropdown|
+|24|`CHECKBOX_AND_EDITBOX`|[CHECKBOX](#1-checkbox)|[EDITBOX](#4-editbox)|`editbox`|Checkbox and editbox (`template` goes on the parent)|
+|29|`CHECKBOX_AND_BUTTON`|[CHECKBOX](#1-checkbox)|[BUTTON](#9-button)|`button`|Checkbox and button|
+
+`CHECKBOX_AND_EDITBOX` (24) likewise relies on `ExtraControls.lua`; do not use it when only the library file is loaded. The other composite controls are part of the core.
+
+The `CHECKBOX_AND_BUTTON` child also accepts `requireSet` (`boolean`), passed to the template as `clickRequiresSet` so the button follows the checkbox state.
+
+### 51. CUSTOM_SETTINGS_CONTROL
+
+Uses your own template as a standard setting entry. The template is expected to consume `name` / `tooltip` / `setting` / `options`.
+
+| Key | Type | Required | Description |
+|-|-|-|-|
+|`template`|`string`|√|Template used to create the control|
+|`varType`|`string`|√|`Settings.VarType.Boolean` / `Number` / `String`|
+
+`settingType` and `key` are still required.
 
 ### 52. CUSTOM_FRAME
 
-You can add a custom frame in the settings page according to your needs.
-You need to define the frame template in xml and add parameters to make it work:
+Adds a custom frame to the page. It registers no setting and produces no variable.
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`template`|`string`|√|The template for creating the frame|
+|`template`|`string`|√|Template used to create the frame|
+
+The whole entry table is passed to `Settings.CreatePanelInitializer` as `data`, so custom fields are readable inside the template.
 
 ### 101. LIB_SHARED_MEDIA_DROPDOWN
-LibBlzSettings provides a special dropdown menu to select media assets registered in the LibSharedMedia-3.0 library.
-To use this control, you must load the LibSharedMedia-3.0 library.
+
+A special dropdown that lets the user pick a media asset registered in LibSharedMedia-3.0. You must ship LibSharedMedia-3.0 to use it:
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`mediaType`|`string`|√|The media category available for selection in the LibSharedMedia-3.0 library|
+|`mediaType`|`string`|√|Media type to list from LibSharedMedia-3.0|
 
-## settingType
-After defining the control type, you also need to define how the variable is stored:
-`settingType` determines how your variable should be stored.
-LibBlzSettings provides two methods: `ADDON_VARIABLE` and `PROXY`
+When LibSharedMedia-3.0 is absent the control is skipped silently and the rest of the category still registers. For the font media type a live font preview is shown on the right.
+
+# settingType
+
+After choosing a control type, define how the variable is stored. `settingType` has two options: `ADDON_VARIABLE` and `PROXY`.
 
 ### 1. ADDON_VARIABLE
-For `ADDON_VARIABLE`, the configuration you make will be stored in the `database` you specified in the `category`. Of course, you can also define a separate `database` for each setting entry.
+
+With `ADDON_VARIABLE`, values are stored in the `database` declared on the category; you can also give an individual entry its own `database`.
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`default`|Depends on `controlType`||The default value for the setting|
-|`database`|`table` or `string`||Same rules as the `database` key defined in the category. This value determines which table the variable is stored in|
+|`default`|depends on `controlType`||Default value|
+|`database`|`table` or `string`||Same rules as the category `database` key; decides which table the variable lives in|
 
 ### 2. PROXY
-The `PROXY` type will call functions to determine the value. You need to add two functions to make it work:
+
+`PROXY` reads and writes values through functions:
+
 | Key | Type | Required | Description |
 |-|-|-|-|
-|`getValue`|`function`|√|Function that returns the current value of this setting|
-|`setValue`|`function`|√|Function to be called when this setting is changed|
+|`getValue`|`function`|√|Returns the current value|
+|`setValue`|`function`|√|Called when the value changes|
 
 # Registering the Layout
 
-After completing your category table, it's time to register your settings interface.
+After the category table is ready, register the settings page:
 
 ```lua
 LibBlzSettings:RegisterVerticalSettingsTable("YourAddOnName", category)
 ```
 
-Note: Before registering the settings interface, ensure that the database table used for storing data has been initialized. Otherwise, setting entries may not be saved!
+| Argument | Type | Required | Description |
+|-|-|-|-|
+|`addOnName`|`string`|√|Addon name, also the key prefix for settings|
+|`dataTbl`|`table`|√|The category table defined above|
+|`database`|`table` or `string`||Extra database argument; the category's own `database` takes precedence|
+|`addToOptions`|`boolean`||Defaults to `true`, which attaches the category under `Options`->`AddOns`; `false` only creates it|
+
+The function returns `category, layout` so you can keep them for later use.
+
+Note: make sure the database table is initialized before registering, otherwise settings may never be saved.
+
+# Opening a Category
+
+Once registered, you can jump straight to a page by addon name, optionally with a sub-category path:
+
+```lua
+-- Root category
+LibBlzSettings:OpenToCategory("YourAddOnName")
+
+-- Nested sub-category, levels joined with "."
+LibBlzSettings:OpenToCategory("YourAddOnName", "Item Overlay.Advanced")
+```
+
+- Returns `true` when the category was located; returns `false` when it does not exist or the player is in combat.
+- If the settings panel is already open (for example an "Edit" button inside the panel), the panel switches category directly instead of going through `Settings.OpenToCategory`, which avoids `ADDON_ACTION_BLOCKED`.
+- A category name containing `.` becomes ambiguous with the path syntax; the registry matches the joined string, so avoid dots in names.
+
+# Troubleshooting: An Entry Does Not Show Up
+
+Malformed entries are skipped silently by default, which looks like "the row just vanished". Turn on the debug flag to see why:
+
+```lua
+LibBlzSettings.debug = true
+```
+
+Every skipped entry is then printed to chat in red with the addon name, `key`, `controlType` and the failure reason.
+
+Whether or not debug is on, problems are always recorded in `LibBlzSettings.invalidSettings`; inspect it in game with `/dump LibBlzSettings.invalidSettings`.
+
+Common causes:
+
+1. Misspelled `controlType`, or a constant that does not exist.
+2. Missing string `key`, or an invalid `settingType` (e.g. a `CONTROL_TYPE` placed in `settingType`).
+3. `PROXY` without `getValue` / `setValue`.
+4. `options` not a non-empty array, or one option using an invalid shape.
+5. Slider with `step <= 0` or `minValue > maxValue`.
+6. A category / sub-category without a string `name`.
+7. A `database` string that does not resolve to a table (typo, or SavedVariables not loaded).
+8. A missing `template` for a custom control or editbox.
+
+# Extending
+
+- `LibBlzSettings.ModifiedClickOptions(mustChooseKey, altTooltip, ctrlTooltip, shiftTooltip, noneTooltip)`: builds a modifier-key dropdown option list (`ALT` / `CTRL` / `SHIFT`, plus `NONE` when `mustChooseKey` is `false`), handy for key-binding style settings.
+- `LibBlzSettings.RegisterControl(name, buildFunction, requireArguments, settingMeta)`: registers a new control type. The editbox control in `ExtraControls.lua` is a working example.
+- `ExtraControls.lua` is an optional extra: it only uses the API above to add `EDITBOX` and `CHECKBOX_AND_EDITBOX` to the core. Skip loading it when you do not need them; nothing else in the library is affected.
+
+# Recent Changes
+
+Main changes since the previous version of this page (January 2026):
+
+1. Categories now nest to any depth; sub-categories can use a `frame` for canvas layout; `OpenToCategory` was added.
+2. The `COLOR` control moved into the library core and now uses Blizzard's `SettingsColorSwatchControlTemplate` — no XML template or mixin needed, values saved as `#rrggbb`.
+3. `EDITBOX` and `CHECKBOX_AND_EDITBOX` are now documented (template and mixin provided by the caller).
+4. `LibBlzSettings.debug` and `LibBlzSettings.invalidSettings` were added; config errors are no longer completely silent.
+5. Dropdown `options` accept `{value, "Text", "Tooltip"}` and the named `{name =, value =, tooltip =}` form; non-numeric values switch the entry to a string setting; invalid shapes are skipped with a reason.
+6. `isVisible` now uses the official `AddShownPredicate` instead of overwriting existing display predicates.
+7. Defaults are auto-filled, type-mismatched defaults are converted, numeric defaults are clamped into `minValue`/`maxValue`, and sliders validate `step`/`min`/`max`.
+8. Fixed the caret jumping to the end in editboxes, hardcoded editbox width, silent validation failures, `OpenToCategory` losing category references after a library upgrade, and color swatches staying clickable while disabled.
